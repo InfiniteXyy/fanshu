@@ -1,0 +1,10 @@
+{
+  "name": "fanshu",
+  "type": "module",
+  "productName": "番薯",
+  "description": "季度番剧与追番时间表",
+  "version": "1.2.1",
+  "author": "Fanshu",
+  "main": "main.cjs",
+  "private": true
+}

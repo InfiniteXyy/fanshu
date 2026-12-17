@@ -1,0 +1,4 @@
+html,body{padding:0;margin:0;background:transparent;overflow:hidden}
+button{box-sizing:border-box;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:20px;cursor:pointer;font:500 14px "Segoe UI","Microsoft YaHei UI",sans-serif;border:1px solid #ffffff38;color:white;background:#181823e6;user-select:none}
+button:hover{background:#2c2c37fc}
+kbd{font:12px "Segoe UI";padding:0 5px 1px;border-radius:4px;border:1px solid #ffffff60}

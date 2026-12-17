@@ -1,0 +1,80 @@
+name: Windows portable
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Match the release tag to the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag and package version differ' }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build and verify the portable archive
+        run: npm run portable
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: fanshu-windows-x64
+          path: dist/v*/Fanshu-*-win-x64-portable.zip*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: fanshu-windows-x64
+          path: packages
+      - name: Verify and publish the Windows ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="Fanshu-${GITHUB_REF_NAME#v}-win-x64-portable.zip"
+          cd "$(dirname "$(find packages -name "$zip" -type f -print -quit)")"
+          sha256sum --check "$zip.sha256"
+          cat > "$RUNNER_TEMP/release.md" <<'NOTES'
+          ## Windows x64 · Portable / 免安装
+
+          **English** — Download the portable ZIP below, extract the entire folder and run **番薯.exe**. Choose **Settings → Language → English**. Keep the files together when moving the app.
+
+          **中文** — 下载下方名称带 `portable.zip` 的压缩包，完整解压后运行 **番薯.exe**。在「设置 → 语言」中切换中文或英文。更新前请退出旧版。
+
+          The .sha256 file verifies the ZIP. The app stores your watchlist and sessions in your Windows profile.
+
+          可用同名 .sha256 文件校验压缩包。追番记录和登录状态保存在当前 Windows 用户目录中。
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "番薯 Fanshu $GITHUB_REF_NAME · Windows x64" \
+            --notes-file "$RUNNER_TEMP/release.md"
