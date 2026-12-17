@@ -20,15 +20,58 @@ export function normalized(s: string) {
     .toLowerCase()
     .replace(/[\s\p{P}\p{S}]+/gu, '')
 }
-export function prepare(items: Show[], zone: number, locale = 'zh'): Item[] {
-  return items.map((item) =>
-    Object.assign(item, {
-      name: locale === 'en' ? item.english || item.title : item.aliases[0],
-      date: dateInfo(item.begin, zone),
-      terms: item.aliases.map(normalized),
-    }),
-  )
+export function airingStatus(show: Pick<Show, 'begin' | 'end' | 'type'>, now = Date.now()) {
+  if (now < show.begin) return 'upcoming'
+  if (show.end != null && now >= show.end) return 'finished'
+  // An open-ended TV or web schedule can span many seasons.
+  return show.type === 'tv' || show.type === 'web' ? 'airing' : 'finished'
 }
+
+export function prepare(items: Show[], zone: number, locale = 'zh'): Item[] {
+  return items.map((item) => {
+    const date = dateInfo(item.begin, zone)
+    return Object.assign(item, {
+      name: locale === 'en' ? item.english || item.title : item.aliases[0],
+      date,
+      slot: item.weeklyAt == null || item.weeklyAt === item.begin ? date : dateInfo(item.weeklyAt, zone),
+      terms: item.aliases.map(normalized),
+    })
+  })
+}
+
+// Keep the weekly schedule for active titles. Older titles form a premiere archive by year.
+export function timelineGroups(rows: Item[], now = Date.now(), limit = rows.length) {
+  const days = Array.from({ length: 7 }, (): Item[] => [])
+  const years = new Map<number, Item[]>()
+  for (const item of rows) {
+    if (airingStatus(item, now) !== 'finished') {
+      days[item.slot.day].push(item)
+      continue
+    }
+    const year = item.date.year
+    const list = years.get(year)
+    if (list) list.push(item)
+    else years.set(year, [item])
+  }
+  const groups = [
+    ...days.map((items, key) => ({ key, items, archive: false })),
+    ...[...years]
+      .sort(([a], [b]) => b - a)
+      .map(([key, items]) => ({
+        key,
+        items: items.sort((a, b) => a.begin - b.begin),
+        archive: true,
+      })),
+  ]
+  // Paginate after grouping, so scrolling cannot insert older titles above the visible rows.
+  return groups.flatMap((group) => {
+    if (!group.items.length || limit <= 0) return []
+    const items = group.items.slice(0, limit)
+    limit -= items.length
+    return [{ ...group, items }]
+  })
+}
+
 export function select(items: Item[], state: ViewState) {
   let group: Item[]
   if (state.page === 'search') {
@@ -41,13 +84,13 @@ export function select(items: Item[], state: ViewState) {
   const matches = group.filter((i) => {
     if (state.type && i.type !== state.type) return false
     if (state.provider && !i.providers.includes(state.provider)) return false
-    counts[i.date.day]++
-    return state.day < 0 || i.date.day === state.day
+    counts[i.slot.day]++
+    return state.day < 0 || i.slot.day === state.day
   })
   matches.sort((a, b) => {
     if (state.page === 'history') return state.history[b.key].at - state.history[a.key].at
     if (state.view === 'timeline')
-      return a.date.day - b.date.day || a.date.time.localeCompare(b.date.time) || a.begin - b.begin
+      return a.slot.day - b.slot.day || a.slot.time.localeCompare(b.slot.time) || a.begin - b.begin
     if (state.page === 'favorites' && state.sort === 'added')
       return state.favorites[b.key] - state.favorites[a.key]
     if (state.sort === 'score') return b.score - a.score || b.popularity - a.popularity

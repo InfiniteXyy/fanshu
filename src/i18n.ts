@@ -1,8 +1,11 @@
+import { airingStatus } from './schedule.ts'
 import { createContext, useContext } from 'react'
 import type { Language, Item } from './contracts'
 
 const english: Record<string, string> = {
   新番表: 'Seasons',
+  连载中: 'Airing',
+  不定期更新: 'Irregular schedule',
   我的追番: 'Watchlist',
   观看历史: 'History',
   人气: 'Popularity',
@@ -159,10 +162,13 @@ export function strings(language: Language) {
   const seasonName = (q: number) =>
     en ? seasons[q % 4] + ' ' + Math.floor(q / 4) : Math.floor(q / 4) + ' ' + seasons[q % 4]
   const date = (m: number, d: number) => (en ? months[m - 1] + ' ' + d : m + ' 月 ' + d + ' 日')
-  const schedule = (i: Item) =>
-    i.weekly
-      ? weekdays[i.date.day] + ' ' + i.date.time
-      : date(i.date.month, i.date.date) + (en ? ' premiere' : '首播')
+  const year = (n: number) => String(n) + (en ? '' : '年')
+  const schedule = (i: Item, status = airingStatus(i)) => {
+    if (status === 'finished') return year(i.date.year)
+    if (status === 'upcoming') return date(i.date.month, i.date.date) + (en ? ' premiere' : '首播')
+    if (i.weeklyAt == null) return t('不定期更新')
+    return weekdays[i.slot.day] + ' ' + i.slot.time
+  }
   const progress = (row?: { label: string } | null) =>
     row?.label ? (en ? 'Ep. ' + row.label : '第 ' + row.label + ' 集') : ''
   const count = (n: number) => n + (en ? (n === 1 ? ' episode' : ' episodes') : ' 集')
@@ -184,6 +190,7 @@ export function strings(language: Language) {
     types,
     seasonName,
     date,
+    year,
     schedule,
     progress,
     count,

@@ -33,6 +33,7 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { useStrings } from './i18n'
 import { Poster, Rating, IconButton, HeartButton, Modal, Action, Choice } from './shared'
+import { airingStatus, timelineGroups } from './schedule'
 import { weekFor, inQuarter, firstWeekForDay, selectionForDate } from './calendar'
 export const pages: [string, string, typeof Heart][] = [
   ['season', '新番表', CalendarDays],
@@ -299,7 +300,7 @@ export function Catalog({
   remove: (key: string) => void
   position: RefObject<number>
 }) {
-  const { t, weekdays, types, progress: episodeLabel, schedule, count, source } = useStrings()
+  const { t, weekdays, types, progress: episodeLabel, schedule, year, count, source } = useStrings()
   const body = useRef<HTMLDivElement>(null)
   const [limit, more] = useState(120)
   const isHistory = s.page === 'history'
@@ -328,51 +329,51 @@ export function Catalog({
         <Empty s={s} />
       ) : timeline ? (
         <div className="timeline">
-          {weekdays.map((name, day) => {
-            const list = rows.slice(0, limit).filter((i) => i.date.day === day)
-            return list.length ? (
-              <section key={day} className="timeline-section">
-                <h2 className="flex items-center gap-2 self-start text-lg font-semibold">
-                  {name}
-                  <span className="text-xs font-normal text-muted-foreground">{list.length}</span>
-                </h2>
-                <div className="track">
-                  {list.map((item) => (
-                    <div key={item.key} className="time-row group">
-                      <button
-                        className="flex min-w-0 flex-1 items-center gap-5 text-left"
-                        onClick={() => open(item)}
-                      >
-                        <time className="w-14 text-sm font-medium tabular-nums">
-                          {item.weekly ? item.date.time : item.date.month + '/' + item.date.date}
-                        </time>
-                        <Poster item={item} className="h-[68px] w-12 rounded-md" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold">{item.name}</div>
-                          <div className="mt-1.5 truncate text-sm text-muted-foreground">
-                            {item.title === item.name ? types[item.type] : item.title}
-                          </div>
+          {timelineGroups(rows, Date.now(), limit).map(({ key, items: list, archive }) => (
+            <section key={key} className="timeline-section">
+              <h2 className="flex flex-wrap items-center gap-2 self-start text-lg font-semibold">
+                {archive ? year(key) : weekdays[key]}
+                <span className="text-xs font-normal text-muted-foreground">{list.length}</span>
+              </h2>
+              <div className="track">
+                {list.map((item) => (
+                  <div key={item.key} className="time-row group">
+                    <button
+                      className="flex min-w-0 flex-1 items-center gap-5 text-left"
+                      onClick={() => open(item)}
+                    >
+                      <time className="w-14 text-sm font-medium tabular-nums">
+                        {!archive && item.weeklyAt != null
+                          ? item.slot.time
+                          : item.date.month + '/' + item.date.date}
+                      </time>
+                      <Poster item={item} className="h-[68px] w-12 rounded-md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">{item.name}</div>
+                        <div className="mt-1.5 truncate text-sm text-muted-foreground">
+                          {item.title === item.name ? types[item.type] : item.title}
                         </div>
-                        <span className="muted">
-                          {types[item.type]}
-                          {item.total > 0 ? ' · ' + count(item.total) : ''}
-                        </span>
-                        <span className="w-12 text-right text-sm">
-                          <Rating score={item.score} />
-                        </span>
-                      </button>
-                      {fav(item, 'ml-5')}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ) : null
-          })}
+                      </div>
+                      <span className="muted">
+                        {types[item.type]}
+                        {item.total > 0 ? ' · ' + count(item.total) : ''}
+                      </span>
+                      <span className="w-12 text-right text-sm">
+                        <Rating score={item.score} />
+                      </span>
+                    </button>
+                    {fav(item, 'ml-5')}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="poster-grid">
           {rows.slice(0, limit).map((item) => {
             const h = s.history[item.key]
+            const status = airingStatus(item)
             return (
               <article key={item.key} className="card group relative min-w-0">
                 <button
@@ -382,6 +383,15 @@ export function Catalog({
                   onClick={() => open(item)}
                 >
                   <Poster className="aspect-[5/7] w-full rounded-[10px]" item={item} />
+                  {status === 'airing' && (
+                    <Badge
+                      data-airing
+                      className="pointer-events-none absolute top-2 right-2 h-6 gap-1.5 rounded-md border-white/20 bg-primary px-2 text-[11px] font-semibold text-white shadow-sm"
+                    >
+                      <span aria-hidden className="size-1.5 rounded-full bg-white" />
+                      {t('连载中')}
+                    </Badge>
+                  )}
                   <div className="mt-2.5 truncate text-[15px] font-semibold leading-6 group-hover:text-brand">
                     {item.name}
                   </div>
@@ -389,7 +399,7 @@ export function Catalog({
                     <span className="truncate">
                       {isHistory
                         ? [source(h?.source || ''), episodeLabel(h)].filter(Boolean).join(' · ')
-                        : schedule(item)}
+                        : schedule(item, status)}
                     </span>
                     <Rating score={item.score} />
                   </div>
@@ -397,7 +407,8 @@ export function Catalog({
                 {fav(
                   item,
                   cn(
-                    'absolute top-2 right-2 rounded-full bg-black/40 text-white shadow-sm backdrop-blur-md hover:bg-black/60 hover:text-white',
+                    'absolute top-2 rounded-full bg-black/40 text-white shadow-sm backdrop-blur-md hover:bg-black/60 hover:text-white',
+                    status === 'airing' ? 'left-2' : 'right-2',
                     s.favorites[item.key]
                       ? 'text-rose-300'
                       : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
@@ -406,7 +417,10 @@ export function Catalog({
                 {isHistory && (
                   <IconButton
                     title={t('移除记录')}
-                    className="absolute top-2 left-2 rounded-full bg-black/45 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className={cn(
+                      'absolute left-2 rounded-full bg-black/45 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                      status === 'airing' ? 'top-12' : 'top-2',
+                    )}
                     onClick={() => remove(item.key)}
                   >
                     <X />

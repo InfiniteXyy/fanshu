@@ -62,7 +62,7 @@ test('search, favorites, filters and timeline agree with the local index', () =>
   const timeline = select(items, { ...s, view: 'timeline' }).matches
   assert.ok(
     timeline.every(
-      (v, i) => !i || timeline[i - 1].date.day + timeline[i - 1].date.time <= v.date.day + v.date.time,
+      (v, i) => !i || timeline[i - 1].slot.day + timeline[i - 1].slot.time <= v.slot.day + v.slot.time,
     ),
   )
   assert.ok(select(items, { ...s, provider: 'gamer' }).matches.every((i) => i.providers.includes('gamer')))

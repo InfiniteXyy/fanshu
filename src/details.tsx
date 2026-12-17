@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { airingStatus } from './schedule'
 import { useStrings } from './i18n'
 import { api, IconButton, Rating, Poster, HeartButton, Busy, Modal, ErrorLine, Action } from './shared'
 import { Playback } from './player/Playback'
@@ -157,11 +158,16 @@ function Overview({
             {item.date.full}
             {en ? '' : ' 首播'}
           </span>
-          {item.weekly && (
-            <span>
-              {en ? '' : '每'}
-              {schedule(item)}
-            </span>
+          {airingStatus(item) === 'airing' && (
+            <>
+              <Badge className="bg-violet-soft text-brand" variant="secondary">
+                {t('连载中')}
+              </Badge>
+              <span>
+                {!en && item.weeklyAt != null ? '每' : ''}
+                {schedule(item)}
+              </span>
+            </>
           )}
         </div>
         {summary && (

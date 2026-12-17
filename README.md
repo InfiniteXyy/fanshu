@@ -14,7 +14,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-27946c"></a>
 </p>
 
-![Winter anime by weekday, with airing times and ratings](docs/media/en-grid.png)
+![Fall lineup with airing badges, release years and ratings](docs/media/en-grid.png)
 
 ## Your first evening with Fanshu
 
@@ -26,7 +26,7 @@ Choose **Settings → Language → English** to change the interface. You can al
 
 ## From the whole season to Sunday afternoon
 
-The grid is for finding a show by its cover. Switch to the timeline to see which episodes air first. The same day and filters carry across both views.
+Look for the **Airing** badge and the weekly broadcast time on a show’s card. Finished shows display their premiere year, and upcoming titles show their first air date. The timeline keeps your day and filters, grouping older releases by year. Use **Settings → Sync** to update broadcast information.
 
 ![Selecting Sunday, switching to the timeline and returning to the grid](docs/media/en-schedule.gif)
 

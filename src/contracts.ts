@@ -43,7 +43,8 @@ export type Entry = {
   aliases: string[]
   type: string
   begin: number
-  weekly: boolean
+  end: number | null
+  weeklyAt?: number
   media: Route[]
 }
 export type Show = Omit<Entry, 'media'> & {
@@ -62,7 +63,7 @@ export type Day = {
   time: string
   full: string
 }
-export type Item = Show & { date: Day; terms: string[] }
+export type Item = Show & { date: Day; slot: Day; terms: string[] }
 export type Watch = { at: number; source: string; label: string }
 export type Filters = {
   type: string

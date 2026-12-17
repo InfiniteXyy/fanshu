@@ -7,6 +7,7 @@ type RawTitle = {
   sites: CatalogSite[]
   titleTranslate?: Record<string, string[]>
   begin: string
+  end?: string
   broadcast?: string
 }
 export type Catalog = { items: RawTitle[] }
@@ -107,6 +108,11 @@ function normalize(raw: Catalog): Entry[] {
     if (seen.has(key)) continue
     seen.add(key)
     const media = routes(i.sites)
+    const begin = Date.parse(i.begin)
+    const end = typeof i.end === 'string' ? Date.parse(i.end) : NaN
+    // A recurring broadcast can move to a new weekday long after its premiere.
+    const repeat = typeof i.broadcast === 'string' && /^R\d*\/([^/]+)\/P7D$/.exec(i.broadcast)
+    const weeklyAt = repeat ? Date.parse(repeat[1]) : NaN
     result.push({
       key,
       id,
@@ -114,8 +120,9 @@ function normalize(raw: Catalog): Entry[] {
       aliases,
       english: names('en')[0],
       type: i.type,
-      begin: Date.parse(i.begin),
-      weekly: typeof i.broadcast === 'string' && /\/P7D$/.test(i.broadcast),
+      begin,
+      end: Number.isFinite(end) && end >= begin ? end : null,
+      weeklyAt: Number.isFinite(weeklyAt) ? weeklyAt : undefined,
       media,
     })
   }
